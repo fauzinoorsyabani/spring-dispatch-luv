@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import FlowerCanvas from "./components/FlowerCanvas.jsx";
 import FlowerGarden from "./components/FlowerGarden.jsx";
 import WindText from "./components/WindText.jsx";
+import { romanceAudio } from "./utils/romanceAudio.js";
 
 const TEASE_MESSAGES = [
   "Eits, tombol NO gak bisa diklik 😜",
@@ -73,9 +74,27 @@ export default function App() {
   const [dodgeCount, setDodgeCount] = useState(0);
   const [noPos, setNoPos] = useState(null);
   const [burstSignal, setBurstSignal] = useState(null);
+  const [isMuted, setIsMuted] = useState(false);
 
   const yesBtnRef = useRef(null);
   const noBtnRef = useRef(null);
+
+  // Start gentle romantic instrumental on first user interaction (browser autoplay-safe)
+  useEffect(() => {
+    const startOnGesture = () => {
+      romanceAudio.startInstrumental();
+    };
+    window.addEventListener("pointerdown", startOnGesture, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", startOnGesture);
+      romanceAudio.stop();
+    };
+  }, []);
+
+  const handleToggleAudio = () => {
+    const muted = romanceAudio.toggleMute();
+    setIsMuted(muted);
+  };
 
   const isCelebrating = step !== "question";
 
@@ -125,12 +144,16 @@ export default function App() {
       rotate: Number(((Math.random() - 0.5) * 10).toFixed(1)),
     });
     setDodgeCount((c) => c + 1);
+    romanceAudio.playDodgePop();
   };
 
   const handleYesSubmit = (event) => {
     event.preventDefault();
     if (isCelebrating) return;
     setStep("destination");
+
+    romanceAudio.startInstrumental();
+    romanceAudio.playFlowerBloom();
 
     const cx = window.innerWidth / 2;
     const cy = window.innerHeight / 2;
@@ -140,6 +163,7 @@ export default function App() {
   const handleSelectDestination = (dest, event) => {
     setSelectedDest(dest);
     setStep("final");
+    romanceAudio.playFlowerBloom();
     const rect = event.currentTarget.getBoundingClientRect();
     setBurstSignal({
       x: rect.left + rect.width / 2,
@@ -150,6 +174,7 @@ export default function App() {
   };
 
   const triggerMoreFlowers = (event) => {
+    romanceAudio.playFlowerBloom();
     const rect = event.currentTarget.getBoundingClientRect();
     setBurstSignal({
       x: rect.left + rect.width / 2,
@@ -199,6 +224,17 @@ export default function App() {
 
       {/* Wind-blown Petals & Celebration Flower Bursts */}
       <FlowerCanvas isCelebrating={isCelebrating} burstSignal={burstSignal} />
+
+      {/* Floating Audio Toggle Pill */}
+      <button
+        type="button"
+        className="audio-toggle"
+        onClick={handleToggleAudio}
+        aria-label={isMuted ? "Nyalakan musik romantis" : "Matikan musik romantis"}
+      >
+        <span>{isMuted ? "🔇" : "🎵"}</span>
+        <span>{isMuted ? "Musik Off" : "Musik On"}</span>
+      </button>
 
       {/* Floating Content (No Card / No Form Background) */}
       <main className="spring-content">
