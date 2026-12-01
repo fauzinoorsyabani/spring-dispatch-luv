@@ -93,8 +93,9 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: clamp(32px, 7vh, 72px) 20px 130px;
+  padding: clamp(32px, 7vh, 72px) 20px 110px;
   text-align: center;
+  overflow-y: auto;
 }
 
 .spring-eyebrow {
@@ -260,8 +261,6 @@ body {
 
 .glass-no.escaped {
   position: fixed;
-  top: 0;
-  left: 0;
   z-index: 40;
 }
 
@@ -375,15 +374,28 @@ body {
 }
 
 @media (max-width: 560px) {
+  .spring-content {
+    padding: 58px 16px 96px;
+  }
+
+  .spring-summary {
+    font-size: 14px;
+    margin-top: 14px;
+  }
+
   .choice-row {
     flex-direction: column;
-    gap: 34px;
+    gap: 28px;
+  }
+
+  .dest-grid {
+    gap: 12px;
   }
 
   .dest-btn {
     width: 100%;
     max-width: 280px;
-    height: 66px;
+    height: 64px;
   }
 }
 

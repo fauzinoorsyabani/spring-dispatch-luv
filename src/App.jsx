@@ -72,7 +72,8 @@ export default function App() {
   const [step, setStep] = useState("question");
   const [selectedDest, setSelectedDest] = useState(null);
   const [dodgeCount, setDodgeCount] = useState(0);
-  const [noPos, setNoPos] = useState(null);
+  // null = in-flow; { left, top, x, y, rotate } = anchored at initial rect, animated via x/y delta
+  const [noState, setNoState] = useState(null);
   const [burstSignal, setBurstSignal] = useState(null);
   const [isMuted, setIsMuted] = useState(false);
 
@@ -81,7 +82,9 @@ export default function App() {
 
   // Start gentle romantic instrumental on first user interaction (browser autoplay-safe)
   useEffect(() => {
-    const startOnGesture = () => {
+    const startOnGesture = (event) => {
+      // Ignore first tap if user directly tapped the audio toggle button
+      if (event.target?.closest?.(".audio-toggle")) return;
       romanceAudio.startInstrumental();
     };
     window.addEventListener("pointerdown", startOnGesture, { once: true });
@@ -90,6 +93,33 @@ export default function App() {
       romanceAudio.stop();
     };
   }, []);
+
+  // Keep escaped NO button inside viewport on resize
+  useEffect(() => {
+    const handleResize = () => {
+      if (!noState) return;
+      const padding = 20;
+      const btnWidth = noBtnRef.current?.offsetWidth || 204;
+      const btnHeight = noBtnRef.current?.offsetHeight || 66;
+      const currentX = noState.left + noState.x;
+      const currentY = noState.top + noState.y;
+      const clampedX = Math.max(padding, Math.min(currentX, window.innerWidth - btnWidth - padding));
+      const clampedY = Math.max(64, Math.min(currentY, window.innerHeight - btnHeight - padding));
+      if (clampedX !== currentX || clampedY !== currentY) {
+        setNoState((prev) =>
+          prev
+            ? {
+                ...prev,
+                x: Math.round(clampedX - prev.left),
+                y: Math.round(clampedY - prev.top),
+              }
+            : null
+        );
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [noState]);
 
   const handleToggleAudio = () => {
     const muted = romanceAudio.toggleMute();
@@ -110,40 +140,51 @@ export default function App() {
     }
 
     const padding = 24;
+    const topSafe = 68; // Keep clear of audio toggle pill
     const btnWidth = noBtnRef.current?.offsetWidth || 204;
     const btnHeight = noBtnRef.current?.offsetHeight || 66;
     const maxX = Math.max(padding, window.innerWidth - btnWidth - padding);
-    const maxY = Math.max(padding, window.innerHeight - btnHeight - padding);
+    const maxY = Math.max(topSafe, window.innerHeight - btnHeight - padding);
 
     const currentRect = noBtnRef.current?.getBoundingClientRect();
     const yesRect = yesBtnRef.current?.getBoundingClientRect();
 
-    let nextX = padding;
-    let nextY = padding;
+    const originLeft = noState ? noState.left : (currentRect?.left ?? padding);
+    const originTop = noState ? noState.top : (currentRect?.top ?? topSafe);
 
-    for (let attempt = 0; attempt < 20; attempt++) {
+    let nextX = padding;
+    let nextY = topSafe;
+
+    for (let attempt = 0; attempt < 28; attempt++) {
       const candidateX = padding + Math.random() * (maxX - padding);
-      const candidateY = padding + Math.random() * (maxY - padding);
+      const candidateY = topSafe + Math.random() * (maxY - topSafe);
 
       const farFromCurrent = currentRect
         ? Math.hypot(candidateX - currentRect.left, candidateY - currentRect.top) > 150
         : true;
 
-      const farFromYes = yesRect
-        ? Math.hypot(candidateX - yesRect.left, candidateY - yesRect.top) > 220
-        : true;
+      // Exact AABB collision check with 44px buffer around YES button
+      const overlapsYes = yesRect
+        ? candidateX < yesRect.right + 44 &&
+          candidateX + btnWidth > yesRect.left - 44 &&
+          candidateY < yesRect.bottom + 44 &&
+          candidateY + btnHeight > yesRect.top - 44
+        : false;
 
       nextX = candidateX;
       nextY = candidateY;
-      if (farFromCurrent && farFromYes) break;
+      if (farFromCurrent && !overlapsYes) break;
     }
 
-    setNoPos({
-      x: Math.round(nextX),
-      y: Math.round(nextY),
+    setNoState({
+      left: originLeft,
+      top: originTop,
+      x: Math.round(nextX - originLeft),
+      y: Math.round(nextY - originTop),
       rotate: Number(((Math.random() - 0.5) * 10).toFixed(1)),
     });
     setDodgeCount((c) => c + 1);
+    romanceAudio.startInstrumental();
     romanceAudio.playDodgePop();
   };
 
@@ -286,11 +327,16 @@ export default function App() {
                     <motion.button
                       ref={noBtnRef}
                       type="button"
-                      className={`glass-btn glass-no ${noPos ? "escaped" : ""}`}
+                      className={`glass-btn glass-no ${noState ? "escaped" : ""}`}
                       aria-label="No"
+                      style={
+                        noState
+                          ? { left: `${noState.left}px`, top: `${noState.top}px` }
+                          : undefined
+                      }
                       animate={
-                        noPos
-                          ? { x: noPos.x, y: noPos.y, rotate: noPos.rotate }
+                        noState
+                          ? { x: noState.x, y: noState.y, rotate: noState.rotate }
                           : { x: 0, y: 0, rotate: 0 }
                       }
                       transition={{ type: "spring", stiffness: 420, damping: 26 }}
